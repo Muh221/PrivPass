@@ -17,6 +17,7 @@ function App() {
     const address = await signer.getAddress();
 
     setWalletAddress(address);
+    setSimulateChain(false);
   } catch (error) {
     setWalletError(error.message);
   }
@@ -44,7 +45,7 @@ function App() {
   const [credential, setCredential] = useState(null);
 
   const [proofText, setProofText] = useState("");
-  const [simulateChain, setSimulateChain] = useState(true);
+  const [simulateChain, setSimulateChain] = useState(false);
   const [usedNullifiers, setUsedNullifiers] = useState([]);
   const [result, setResult] = useState(null);
   const [duplicateMessage, setDuplicateMessage] = useState("");
@@ -496,7 +497,11 @@ async function verifyProof() {
 
   <div className="status-pill">
     <span className="status-dot"></span>
-    {walletAddress ? "Wallet Connected" : text.statusLocal}
+    {walletAddress
+  ? "Sepolia Connected"
+  : simulateChain
+    ? "Local Simulation"
+    : "Connect MetaMask to Sepolia"}
   </div>
 
   <button onClick={handleConnectWallet}>
@@ -539,6 +544,12 @@ async function verifyProof() {
                   <form onSubmit={addStudent}>
                     <div className="form-group">
                       <label>{text.studentId}</label>
+                      {!simulateChain && !walletAddress && (
+  <p className="error">
+    Local Simulation is off. Connect MetaMask and switch to Sepolia
+    to verify credentials on the blockchain.
+  </p>
+)}
                       <input
                         value={issuerId}
                         onChange={(e) => setIssuerId(e.target.value)}
