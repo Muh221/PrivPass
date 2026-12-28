@@ -4,13 +4,28 @@ import { MerkleTree } from "merkletreejs";
 import { QRCodeSVG } from "qrcode.react";
 import { Html5Qrcode, Html5QrcodeScanner } from "html5-qrcode";
 import "./App.css";
+import { connectWallet } from "./blockchain.js";
 
 const keccak256 = ethers.keccak256;
 
 function App() {
+  async function handleConnectWallet() {
+  try {
+    setWalletError("");
+
+    const { signer } = await connectWallet();
+    const address = await signer.getAddress();
+
+    setWalletAddress(address);
+  } catch (error) {
+    setWalletError(error.message);
+  }
+}
   const [tab, setTab] = useState("issuer");
   const [language, setLanguage] = useState("en");
   const [copiedButton, setCopiedButton] = useState("");
+  const [walletAddress, setWalletAddress] = useState("");
+  const [walletError, setWalletError] = useState("");
   const qrRef = useRef(null);
   const fileScannerRef = useRef(null);
   const [students, setStudents] = useState(() => {
@@ -207,10 +222,65 @@ function App() {
     setCredential(null);
     setResult(null);
   }
+  function generateProof(e) {
+  e.preventDefault();
 
-  function rotateRoot() {
-    if (students.length === 0) return;
+  const id = studentId.trim().toUpperCase();
 
+  // Find the registered student
+  const student = students.find((item) => item.id === id);
+
+  if (!student) {
+    alert("Student not found. Please check your Student ID.");
+    return;
+  }
+
+  // Create the student's Merkle leaf
+  const leaf = makeLeaf(student.id, student.secret);
+
+  // Generate the Merkle proof
+  const proof = tree.getHexProof(leaf);
+
+  // Check the proof
+  const valid = MerkleTree.verify(
+    proof,
+    leaf,
+    root,
+    keccak256,
+    { sortPairs: true }
+  );
+
+  if (!valid) {
+    alert("Could not generate a valid proof. Please check the Merkle Root.");
+    return;
+  }
+
+  // Create the QR credential
+  const newCredential = {
+    leaf,
+    root,
+    eventId,
+    proof,
+  };
+
+  setCredential(newCredential);
+  setStudentSecret(student.secret);
+}
+  async function rotateRoot() {
+  if (students.length === 0) return;
+
+  if (!walletAddress) {
+    setWalletError("Please connect your MetaMask wallet first.");
+    return;
+  }
+
+  try {
+    setWalletError("");
+
+    // Connect to the deployed Sepolia contract
+    const { contract } = await connectWallet();
+
+    // Generate new secrets for all registered students
     const newStudents = students.map((student) => {
       const secret = ethers.hexlify(ethers.randomBytes(32));
 
@@ -221,6 +291,24 @@ function App() {
       };
     });
 
+    // Build a new Merkle tree
+    const newTree = new MerkleTree(
+      newStudents.map((student) => student.leaf),
+      keccak256,
+      {
+        sortPairs: true,
+      }
+    );
+
+    const newRoot = newTree.getHexRoot();
+
+    // Update the Merkle root on the blockchain
+    const transaction = await contract.updateMerkleRoot(newRoot);
+
+    // Wait until the blockchain confirms the transaction
+    await transaction.wait();
+
+    // Update the application only after confirmation
     setStudents(newStudents);
     setRotatedCredentials(newStudents);
     setRootVersion((version) => version + 1);
@@ -231,46 +319,11 @@ function App() {
     setProofText("");
     setUsedNullifiers([]);
     setResult(null);
-  }
 
-  function generateProof(e) {
-  e.preventDefault();
-
-  const id = studentId.trim().toUpperCase();
-
-  const student = students.find(
-    (student) => student.id === id
-  );
-
-  if (!id || !ethers.isHexString(eventId, 32)) {
-    setResult({ type: "error", message: text.emptyFields });
-    return;
-  }
-
-  if (!student) {
-    setResult({ type: "error", message: text.invalid });
-    setCredential(null);
-    return;
-  }
-
-  const leaf = student.leaf;
-
-  setCredential({
-    leaf,
-    root,
-    eventId,
-    proof: tree.getHexProof(leaf),
-  });
-
-  setResult(null);
-
-  if (window.innerWidth <= 600) {
-    setTimeout(() => {
-      qrRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    }, 100);
+  } catch (error) {
+    setWalletError(
+      error.shortMessage || error.message || "Root update failed."
+    );
   }
 }
 
@@ -295,33 +348,34 @@ function App() {
     }
   }
 
-  function verifyProof() {
-    try {
-      const data = JSON.parse(proofText);
+async function verifyProof() {
+  try {
+    const data = JSON.parse(proofText);
 
+    // LOCAL SIMULATION
+    if (simulateChain) {
       const valid =
         typeof data.root === "string" &&
         data.root.toLowerCase() === root.toLowerCase() &&
         ethers.isHexString(data.leaf, 32) &&
         ethers.isHexString(data.eventId, 32) &&
         Array.isArray(data.proof) &&
-        MerkleTree.verify(data.proof, data.leaf, data.root, keccak256, {
-          sortPairs: true,
-        });
+        MerkleTree.verify(
+          data.proof,
+          data.leaf,
+          data.root,
+          keccak256,
+          { sortPairs: true }
+        );
 
       if (!valid) {
         setResult({ type: "error", message: text.invalid });
         return;
       }
 
-      if (!simulateChain) {
-        setResult({ type: "success", message: text.localOff });
-        return;
-      }
-
       const nullifier = ethers.solidityPackedKeccak256(
         ["bytes32", "bytes32"],
-        [data.leaf, data.eventId],
+        [data.leaf, data.eventId]
       );
 
       if (usedNullifiers.includes(nullifier)) {
@@ -331,10 +385,58 @@ function App() {
 
       setUsedNullifiers([...usedNullifiers, nullifier]);
       setResult({ type: "success", message: text.valid });
-    } catch {
-      setResult({ type: "error", message: text.invalid });
+      return;
     }
+
+    // REAL BLOCKCHAIN VERIFICATION
+    if (!walletAddress) {
+      setResult({
+        type: "error",
+        message: "Please connect MetaMask first."
+      });
+      return;
+    }
+
+    const { contract } = await connectWallet();
+
+    // Check the proof against the blockchain Merkle Root
+    const [valid, used] = await contract.checkProofView(
+      data.eventId,
+      data.leaf,
+      data.proof
+    );
+
+    if (!valid) {
+      setResult({ type: "error", message: text.invalid });
+      return;
+    }
+
+    if (used) {
+      setResult({ type: "error", message: text.alreadyUsed });
+      return;
+    }
+
+    // Record successful verification on Sepolia
+    const transaction = await contract.verifyEligibility(
+      data.eventId,
+      data.leaf,
+      data.proof
+    );
+
+    await transaction.wait();
+
+    setResult({
+      type: "success",
+      message: "Student successfully verified on Sepolia blockchain!"
+    });
+
+  } catch (error) {
+    setResult({
+      type: "error",
+      message: error.shortMessage || error.message || text.invalid
+    });
   }
+}
 
   useEffect(() => {
     if (!scanActive) return;
@@ -387,31 +489,40 @@ function App() {
 
       <main className="main">
         <header className="topbar">
-          <div>
-            <h1>{text.title}</h1>
-            <p className="muted">{text.subtitle}</p>
-          </div>
-          <div className="status-pill">
-  <span className="status-dot"></span>
-  {text.statusLocal}
-</div>
+  <div>
+    <h1>{text.title}</h1>
+    <p className="muted">{text.subtitle}</p>
+  </div>
 
-          <div className="language">
-            <button
-              className={language === "en" ? "active" : ""}
-              onClick={() => setLanguage("en")}
-            >
-              English
-            </button>
+  <div className="status-pill">
+    <span className="status-dot"></span>
+    {walletAddress ? "Wallet Connected" : text.statusLocal}
+  </div>
 
-            <button
-              className={language === "am" ? "active" : ""}
-              onClick={() => setLanguage("am")}
-            >
-              አማርኛ
-            </button>
-          </div>
-        </header>
+  <button onClick={handleConnectWallet}>
+    {walletAddress
+      ? `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`
+      : "Connect Wallet"}
+  </button>
+
+  {walletError && <p className="error">{walletError}</p>}
+
+  <div className="language">
+    <button
+      className={language === "en" ? "active" : ""}
+      onClick={() => setLanguage("en")}
+    >
+      English
+    </button>
+
+    <button
+      className={language === "am" ? "active" : ""}
+      onClick={() => setLanguage("am")}
+    >
+      አማርኛ
+    </button>
+  </div>
+</header>
 
         <div className="content">
           {tab === "issuer" && (
