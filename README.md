@@ -2,6 +2,13 @@
 
 **Privacy-Preserving Digital Eligibility Verification**
 
+## Live Links
+
+-**Live Demo:** [PrivPass Live Demo](https://priv-pass.vercel.app/)
+
+- **Sepolia Contract Address:** [0x8AB1c33d89393212bD49170F132C303342ae68B4](https://sepolia.etherscan.io/address/0x8AB1c33d89393212bD49170F132C303342ae68B4)
+- **Etherscan:** [View PrivPass Contract on Sepolia](https://sepolia.etherscan.io/address/0x8AB1c33d89393212bD49170F132C303342ae68B4)
+
 PrivPass is a blockchain-based application designed to verify whether a person is eligible for a particular event, service, or benefit without requiring them to reveal their full personal identity.
 
 It uses Merkle proofs and event-specific nullifiers to support privacy-conscious verification and prevent the same proof from being reused for the same event.
@@ -128,29 +135,29 @@ The current frontend stores demonstration student records in browser local stora
 
 ## 6. Public vs. Permissioned Blockchain
 
-| Feature | Public Blockchain | Permissioned Blockchain |
-|---|---|---|
-| Access | Open to the public | Restricted to approved participants |
-| Transparency | Transactions are publicly visible | Access depends on permissions |
-| Control | Distributed network participants | Authorized organizations |
-| Privacy | Requires careful privacy design | Can provide controlled access |
-| Example | Ethereum | Hyperledger Fabric |
+| Feature      | Public Blockchain                 | Permissioned Blockchain             |
+| ------------ | --------------------------------- | ----------------------------------- |
+| Access       | Open to the public                | Restricted to approved participants |
+| Transparency | Transactions are publicly visible | Access depends on permissions       |
+| Control      | Distributed network participants  | Authorized organizations            |
+| Privacy      | Requires careful privacy design   | Can provide controlled access       |
+| Example      | Ethereum                          | Hyperledger Fabric                  |
 
 PrivPass currently uses Ethereum-compatible smart contract technology and is designed to demonstrate privacy-conscious eligibility verification.
 
 ## 7. Technology Stack
 
-| Technology | Purpose |
-|---|---|
-| React | Frontend application |
-| Vite | Development server and build tool |
-| JavaScript | Application logic |
-| Solidity | Smart contract development |
-| Hardhat | Smart contract compilation, testing, and deployment |
-| Ethers.js | Ethereum interaction library |
-| OpenZeppelin | Smart contract security utilities |
-| MerkleTreeJS | Merkle tree generation |
-| HTML5 QR Code | QR-code scanning |
+| Technology    | Purpose                                             |
+| ------------- | --------------------------------------------------- |
+| React         | Frontend application                                |
+| Vite          | Development server and build tool                   |
+| JavaScript    | Application logic                                   |
+| Solidity      | Smart contract development                          |
+| Hardhat       | Smart contract compilation, testing, and deployment |
+| Ethers.js     | Ethereum interaction library                        |
+| OpenZeppelin  | Smart contract security utilities                   |
+| MerkleTreeJS  | Merkle tree generation                              |
+| HTML5 QR Code | QR-code scanning                                    |
 
 ## 8. Project Structure
 
@@ -191,11 +198,9 @@ Make sure the following tools are installed:
 
 ### Clone the Repository
 
-Replace `YOUR_REPOSITORY_NAME` with the actual GitHub repository name after publishing the project.
-
 ```bash
-git clone https://github.com/Muh221/YOUR_REPOSITORY_NAME.git
-cd Muhaba-privpass
+git clone https://github.com/Muh221/PrivPass.git
+cd PrivPass
 ```
 
 ### Install Dependencies
@@ -277,9 +282,11 @@ After configuring the environment and funding the deployment wallet with Sepolia
 npx hardhat run scripts/deploy.cjs --network sepolia
 ```
 
-**Sepolia Contract Address:** To be added after successful deployment.
+**Sepolia Contract Address:**0x8AB1c33d89393212bD49170F132C303342ae68B4`
 
-**Block Explorer:** To be added after successful deployment and verification.
+**Block Explorer:** [View PrivPass on Sepolia Etherscan](https://sepolia.etherscan.io/address/0x8AB1c33d89393212bD49170F132C303342ae68B4)
+
+**Live Demo:** https://priv-pass.vercel.app/
 
 ## 12. Current Security Limitations
 
@@ -303,7 +310,19 @@ Updating the Merkle root changes the reference used for verification. A complete
 
 ### Frontend and Smart Contract Integration
 
-The current frontend includes a local verification simulation. A complete production deployment requires connecting the frontend to the deployed smart contract and implementing secure wallet and transaction handling.
+The PrivPass frontend is integrated with a deployed smart contract on the Ethereum Sepolia test network. The application supports both real blockchain verification and Local Simulation as a demonstration fallback.
+
+In real blockchain mode, MetaMask is used to connect the user's wallet and approve blockchain transactions. The application supports:
+
+- Updating the Merkle Root on the Sepolia blockchain.
+- Generating student Merkle proofs and QR codes through the frontend.
+- Checking proof validity against the on-chain Merkle Root.
+- Recording successful eligibility verification on the blockchain.
+- Preventing the same credential from being used more than once for the same event.
+
+Student registration, credential generation, and Merkle proof generation currently take place in the frontend. The smart contract handles Merkle Root updates and on-chain verification records.
+
+The current implementation is a prototype. Secure backend storage, production-ready credential management, and independent security auditing remain necessary before production deployment.
 
 ### Production Security
 
@@ -313,13 +332,12 @@ The current implementation is a prototype. Independent security auditing, secure
 
 Possible future improvements include:
 
-- Integrating the frontend with the deployed Ethereum smart contract.
-- Implementing secure off-chain credential storage.
+- Upgrading the proof system using Circom or Noir to implement ZK-SNARK-based proofs for stronger privacy and unlinkability across different events.
+- Implementing secure off-chain credential storage and backend services.
 - Introducing stronger identity and credential management.
 - Improving revocation and eligibility update mechanisms.
-- Reducing linkability between different verification events.
-- Adding production-ready wallet integration.
 - Conducting independent smart contract security audits.
+- Improving scalability and transaction efficiency.
 - Supporting additional organizations and verification use cases.
 
 ## Author
